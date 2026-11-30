@@ -9,6 +9,7 @@ describe("CLAVES", () => {
     expect(CLAVES.perfilDatos).toBe("lh-perfil");
     expect(CLAVES.compromisos).toBe("lighthouse.compromisos.v1");
     expect(CLAVES.congreso).toBe("lh-congreso-ticket");
+    expect(CLAVES.idiomaCongreso).toBe("lh-congreso-idioma");
     expect(CLAVES.pactos).toBe("lh-pactos");
     expect(CLAVES.semillasRonda).toBe("lh-semillas-ronda");
     expect(CLAVES.sumarte).toBe("lh-sumarte");
@@ -21,6 +22,13 @@ describe("CLAVES", () => {
     expect(CLAVES.kyc).toBe("lh-kyc");
     expect(CLAVES.sellos).toBe("lh-sellos");
     expect(CLAVES.fogon).toBe("lh-fogon");
+    expect(CLAVES.gobernanza).toBe("lh-gobernanza");
+    expect(CLAVES.equipos).toBe("lh-equipos");
+  });
+
+  it("las reservas de lotes ya no son una clave del navegador (viven en el servidor)", () => {
+    expect(Object.values(NOMBRES_BASE)).not.toContain("lh-lotes");
+    expect(Object.values(NOMBRES_BASE)).not.toContain("lh-consultas-lotes");
   });
 });
 

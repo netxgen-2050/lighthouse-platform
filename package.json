@@ -4,18 +4,26 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build --turbopack",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/migrar.ts",
+    "build": "tsx scripts/migrar.ts && next build --turbopack",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "verificar": "eslint && next typegen && tsc --noEmit && vitest run --passWithNoTests",
     "test:e2e": "playwright test",
+    "idioma:pendientes": "vitest run lib/idioma/revision-nativa.test.ts -u",
     "noche": "scripts/noche.sh"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.5.10",
+    "@neondatabase/auth": "0.6.0-beta",
+    "@neondatabase/serverless": "^1.2.0",
     "@privy-io/react-auth": "^3.48.1",
     "@privy-io/server-auth": "^1.32.5",
+    "d3-hierarchy": "^3.1.2",
+    "drizzle-orm": "^0.45.4",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.52.0",
     "next": "15.5.27",
@@ -26,17 +34,25 @@
     "@axe-core/playwright": "^4.13.0",
     "@eslint/eslintrc": "^3",
     "@fission-ai/openspec": "^1.14.0",
+    "@neon/config": "^1.14.6",
+    "@neon/env": "^2.1.9",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",
+    "@types/d3-hierarchy": "^3.1.7",
     "@types/leaflet": "^1.9.22",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "15.5.27",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.0.3"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "packageManager": "pnpm@12.4.2"
 }

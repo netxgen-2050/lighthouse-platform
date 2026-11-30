@@ -19,11 +19,46 @@ test("/configuracion tiene todas las secciones y un único main", async ({ page 
   await expect(page.getByRole("link", { name: "Ver la Bitácora" })).toHaveAttribute("href", "/panel/bitacora");
 });
 
-test("idioma: español elegido e inglés deshabilitado como próximamente", async ({ page }) => {
+test("idioma: Español e English están habilitados y English pasa el marco a inglés", async ({ page }) => {
   await page.goto("/configuracion");
   await expect(page.getByRole("radio", { name: "Español" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /English/ })).toBeDisabled();
-  await expect(page.getByText("próximamente")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "English" })).toBeEnabled();
+  await expect(page.getByText("próximamente")).toHaveCount(0);
+  await page.getByRole("radio", { name: "English" }).check();
+  await expect(html(page)).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Explore" })).toBeVisible();
+  // Es la misma preferencia que el selector del menú del avatar.
+  await page.getByRole("button", { name: "Person menu" }).click();
+  await expect(page.getByRole("banner").getByRole("link", { name: "EN · English" })).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("radio", { name: "English" })).toBeChecked();
+  await page.getByRole("radio", { name: "Español" }).check();
+  await expect(html(page)).toHaveAttribute("lang", "es");
+  await expect(page.getByRole("navigation", { name: "Principal" })).toBeVisible();
+});
+
+test("borrar todo borra la preferencia de idioma de la persona pero la pantalla sigue en el idioma del navegador", async ({ page }) => {
+  await page.goto("/configuracion");
+  await page.getByRole("radio", { name: "English" }).check();
+  await expect(html(page)).toHaveAttribute("lang", "en");
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("lh-configuracion"))).toContain('"idiomaElegido":"en"');
+  page.once("dialog", (d) => void d.accept());
+  // Con la pantalla ya en inglés: buscar el botón en español dependía de hacer clic antes de que cambiara el texto.
+  await page.getByRole("button", { name: "Delete everything saved in this browser" }).click();
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("lh-configuracion"))).toBeNull();
+  await expect(html(page)).toHaveAttribute("lang", "en");
+});
+
+test("primera visita: el tema sigue al sistema, claro u oscuro", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await expect(html(page)).toHaveAttribute("data-tema", "claro");
+  await page.goto("/configuracion");
+  await expect(page.getByRole("radio", { name: "El del sistema" })).toBeChecked();
+  const claro = await fondo(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(html(page)).toHaveAttribute("data-tema", "oscuro");
+  expect(await fondo(page)).not.toBe(claro);
 });
 
 test("tema oscuro: toda la app cambia a la paleta oscura y sigue así al recargar y en otras páginas", async ({ page }) => {
@@ -96,6 +131,13 @@ test("apagar rondas: esas notificaciones dejan de contarse y de verse", async ({
   await expect(campanita).toHaveAttribute("aria-label", "2 notificaciones sin leer");
 });
 
+test("los avisos son cuatro y no hay casilla de Mercado (en pausa)", async ({ page }) => {
+  await page.goto("/configuracion");
+  const avisos = page.getByRole("group", { name: "Tipos de aviso" });
+  await expect(avisos.getByRole("checkbox")).toHaveCount(4);
+  await expect(page.getByRole("checkbox", { name: /Mercado/ })).toHaveCount(0);
+});
+
 test("Hifa apagada: el script del <head> ya lo sabe antes de hidratar (sin parpadeo); con Hifa visible, el botón sí se ve", async ({ page }) => {
   const boton = page.locator('[aria-controls="chat-hifa"]');
 
@@ -133,16 +175,17 @@ test("ocultar a Hifa: el botón desaparece en todas las páginas y vuelve al pre
 });
 
 test("moneda ARS: /sumarte muestra los precios en pesos con la nota del tipo de cambio de ejemplo", async ({ page }) => {
-  await page.goto("/sumarte");
+  await page.goto("/sumarte?plan=fundador");
   await expect(page.getByText("USD 1.500").first()).toBeVisible();
   await expect(page.getByText("Tipo de cambio de ejemplo")).toHaveCount(0);
   await page.goto("/configuracion");
   await page.getByRole("radio", { name: /Pesos argentinos/ }).check();
-  await page.goto("/sumarte");
+  await page.goto("/sumarte?plan=fundador");
   await expect(page.getByText("ARS 2.100.000").first()).toBeVisible();
-  await expect(page.getByRole("article", { name: /Miembro de la red/ })).toContainText("ARS 140.000/año");
   await expect(page.getByText(/Tipo de cambio de ejemplo: 1 USD = 1\.400 ARS/)).toBeVisible();
   await expect(page.getByText("USD 1.500")).toHaveCount(0);
+  // En compu (≥ 1024 px) los tres planes se ven a la vez: Amigo anual son USD 90 × 1.400.
+  await expect(page.getByRole("article", { name: /^Amigo/ })).toContainText("ARS 126.000/año");
 });
 
 test("moneda ARS: /pactos muestra el aporte registrado en pesos con la nota", async ({ page }) => {
@@ -183,6 +226,8 @@ test("solo teclado: se cambia el tema con las flechas y el menú del avatar llev
 });
 
 async function graves(page: Page) {
+  // Los botones de la barra pasan de un color a otro con una transición: axe se mide cuando terminó.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   return r.violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
@@ -194,18 +239,21 @@ test("axe sin violaciones serias o críticas: /configuracion en claro y en oscur
   await page.goto("/configuracion");
   expect(await graves(page)).toEqual([]);
   await page.getByRole("radio", { name: "Oscuro" }).check();
+  await expect(html(page)).toHaveAttribute("data-tema", "oscuro");
   expect(await graves(page)).toEqual([]);
   await page.getByRole("radio", { name: "Grande" }).check();
   expect(await graves(page)).toEqual([]);
 });
 
-for (const ruta of ["/", "/tribus", "/sumarte", "/pactos", "/bandeja", "/panel", "/perfil", "/pasaporte", "/semillas", "/compromisos", "/tribus/valle", "/territorios/lighthouse", "/congreso", "/netx", "/fogon"]) {
-  test(`axe sin violaciones serias o críticas en tema oscuro: ${ruta}`, async ({ page }) => {
-    await page.addInitScript(() => window.localStorage.setItem("lh-configuracion", JSON.stringify({ tema: "oscuro" })));
-    await page.goto(ruta);
-    await expect(html(page)).toHaveAttribute("data-tema", "oscuro");
-    expect(await graves(page)).toEqual([]);
-  });
+for (const ruta of ["/", "/lotes", "/bien-comun", "/tribus", "/sumarte", "/pactos", "/bandeja", "/panel", "/perfil", "/pasaporte", "/semillas", "/compromisos", "/tribus/valle", "/territorios/lighthouse", "/congreso", "/congreso/en", "/netx", "/fogon"]) {
+  for (const tema of ["oscuro", "claro"]) {
+    test(`axe sin violaciones serias o críticas en tema ${tema}: ${ruta}`, async ({ page }) => {
+      await page.addInitScript((t) => window.localStorage.setItem("lh-configuracion", JSON.stringify({ tema: t })), tema);
+      await page.goto(ruta);
+      await expect(html(page)).toHaveAttribute("data-tema", tema);
+      expect(await graves(page)).toEqual([]);
+    });
+  }
 }
 
 test("axe: el menú del avatar abierto en /configuracion", async ({ page }) => {

@@ -31,9 +31,10 @@ test("una persona nueva: Explorador/a obtenido con fecha y los demás con su bot
   await expect(sello(page, "explorador")).toContainText("Obtenido");
   await expect(sello(page, "explorador")).toContainText(/\d{1,2} de \w+ de 20\d\d/);
   await expect(sello(page, "miembro-red")).toContainText("Disponible");
-  await expect(sello(page, "miembro-red").getByRole("link", { name: "Hacerme Miembro en Sumarte" })).toHaveAttribute("href", "/sumarte");
+  await expect(sello(page, "miembro-red").getByRole("link", { name: "Hacerme Amigo en Sumarte" })).toHaveAttribute("href", "/sumarte");
   await expect(sello(page, "identidad")).toContainText("Disponible");
-  await expect(sello(page, "identidad").getByRole("button", { name: "Verificar mi identidad" })).toBeVisible();
+  await expect(sello(page, "identidad").getByRole("button", { name: "Verificar mi identidad" })).toHaveCount(0);
+  await expect(sello(page, "identidad").getByRole("link", { name: "Ver la verificación" })).toHaveAttribute("href", "/pasaporte#identidad");
   await expect(sello(page, "fundador")).toContainText("Disponible");
   await expect(sello(page, "genesis")).toContainText("Disponible");
   await expect(sello(page, "residente")).toContainText("No disponible todavía");
@@ -46,14 +47,14 @@ test("una persona nueva: Explorador/a obtenido con fecha y los demás con su bot
 });
 
 test("cada sello dice qué abre: el Pase Fundador abre canal de fundadores, voz en el Fondo Común y créditos", async ({ page }) => {
-  await page.goto("/sumarte");
-  await page.getByRole("button", { name: "Quiero el Pase Brote" }).click();
+  await page.goto("/sumarte?plan=fundador");
+  await page.getByRole("button", { name: "Quiero ser Fundador" }).click();
   await page.goto("/pasaporte");
   const f = sello(page, "fundador");
   await expect(f).toContainText("Obtenido");
   await expect(f).toContainText("Canal de fundadores · Abierta");
   await expect(f).toContainText("Voz en el Fondo Común · Abierta · 1 voz");
-  await expect(f).toContainText("Voto en el Fideicomiso · Abierta");
+  await expect(f).toContainText("Influencia en el Fondo Común (próximamente: conviction voting) · Abierta");
   await expect(f).toContainText("Créditos comunes y de estadía · Abierta");
 });
 
@@ -76,7 +77,7 @@ test("membresías: un pedido es en trámite y una aceptación es obtenido", asyn
 
 test("KYC por pasos: valida cada paso, queda en trámite y se aprueba con la simulación", async ({ page }) => {
   await page.goto("/pasaporte");
-  await sello(page, "identidad").getByRole("button", { name: "Verificar mi identidad" }).click();
+  await page.getByRole("button", { name: "Completar mi verificación (KYC)" }).click();
   const dialogo = page.getByRole("dialog", { name: /Verificar mi identidad/ });
   await expect(dialogo).toBeVisible();
   await expect(dialogo).toContainText("Paso 1 de 5");
@@ -127,14 +128,19 @@ test("KYC por pasos: valida cada paso, queda en trámite y se aprueba con la sim
   await dialogo.getByRole("button", { name: "Cerrar" }).click();
   await expect(dialogo).toBeHidden();
   await expect(sello(page, "identidad")).toContainText("En trámite");
-  await expect(sello(page, "identidad").getByRole("button", { name: "Verificar mi identidad" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Completar mi verificación (KYC)" })).toHaveCount(0);
+  await expect(page.locator("#identidad")).toContainText("Enviaste tus datos el");
+  await expect(page.locator("#identidad").getByRole("listitem").filter({ hasText: "En trámite" })).toHaveAttribute("aria-current", "step");
   // Los datos personales no se guardan; lo de Tus datos sí.
   const guardado = await page.evaluate(() => `${window.localStorage.getItem("lh-kyc")}${window.localStorage.getItem("lh-pasaporte")}`);
   expect(guardado).not.toContain("30123456");
   expect(guardado).not.toContain("Ana Pérez");
   expect(guardado).toContain("Noruega");
   // Residente del exterior: el sello de inversor explica por qué no.
-  await sello(page, "identidad").getByRole("button", { name: "Simular: verificación aprobada" }).click();
+  await page.locator("#identidad").getByRole("button", { name: "Simular: verificación aprobada" }).click();
+  await expect(page.locator("#identidad")).toContainText("Identidad verificada el");
+  await expect(page.locator("#identidad")).toContainText("residencia fiscal es del exterior");
+  await expect(page.locator("#identidad").getByRole("button", { name: /Aportantes con residencia fiscal en el exterior/ })).toBeVisible();
   await expect(sello(page, "identidad")).toContainText("Obtenido");
   await expect(sello(page, "inversor")).toContainText("No disponible todavía");
   await expect(sello(page, "inversor")).toContainText("residencia fiscal es del exterior");
@@ -144,7 +150,7 @@ test("KYC por pasos: valida cada paso, queda en trámite y se aprueba con la sim
 
 test("residente en Argentina: la identidad aprobada habilita el sello de inversor", async ({ page }) => {
   await page.goto("/pasaporte");
-  await sello(page, "identidad").getByRole("button", { name: "Verificar mi identidad" }).click();
+  await page.getByRole("button", { name: "Completar mi verificación (KYC)" }).click();
   const dialogo = page.getByRole("dialog", { name: /Verificar mi identidad/ });
   await llenarPasos(dialogo);
   await dialogo.getByRole("button", { name: "Enviar verificación (simulado)" }).click();
@@ -155,9 +161,62 @@ test("residente en Argentina: la identidad aprobada habilita el sello de inverso
   await expect(sello(page, "inversor")).toContainText("Obtenido");
 });
 
+test("la tarjeta de identidad va antes de los sellos y explica para qué sirve, qué no requiere y qué se pide", async ({ page }) => {
+  await page.goto("/pasaporte");
+  await expect(page.locator("#identidad")).toBeVisible();
+  const titulos = await page.locator("main h2").allTextContents();
+  expect(titulos[0]).toContain("Verificá tu identidad (KYC)");
+  expect(titulos[1]).toContain("Tus sellos");
+  const tarjeta = page.locator("#identidad");
+  await expect(tarjeta).toContainText("programa de series");
+  await expect(tarjeta).toContainText("aporte en plata en Pactos");
+  await expect(tarjeta).toContainText("No hace falta para recorrer, sumarte a una comunidad ni proponer pactos de tiempo");
+  await expect(tarjeta.getByRole("listitem").filter({ hasText: "Sin empezar" })).toHaveAttribute("aria-current", "step");
+  for (const paso of ["Datos personales", "Residencia fiscal y nacionalidad", "Origen de los fondos", "Tipo de inversor", "Revisión y envío"]) {
+    await expect(tarjeta.getByRole("listitem").filter({ hasText: paso })).toBeVisible();
+  }
+});
+
+test("/pasaporte#identidad deja el foco en el encabezado de la tarjeta", async ({ page }) => {
+  await page.goto("/pasaporte#identidad");
+  await expect(page.getByRole("heading", { level: 2, name: /Verificá tu identidad \(KYC\)/ })).toBeFocused();
+});
+
+test("con /pasaporte#identidad ya puesto, 'Ver la verificación' vuelve a llevar el foco al encabezado", async ({ page }) => {
+  await page.goto("/pasaporte#identidad");
+  const enlace = sello(page, "identidad").getByRole("link", { name: "Ver la verificación" });
+  await enlace.focus();
+  await enlace.click();
+  await expect(page.getByRole("heading", { level: 2, name: /Verificá tu identidad \(KYC\)/ })).toBeFocused();
+});
+
+test("al cerrar el diálogo tras enviar, el foco queda en la tarjeta y no en el body", async ({ page }) => {
+  await page.goto("/pasaporte");
+  await page.getByRole("button", { name: "Completar mi verificación (KYC)" }).click();
+  const dialogo = page.getByRole("dialog", { name: /Verificar mi identidad/ });
+  await llenarPasos(dialogo);
+  await dialogo.getByRole("button", { name: "Enviar verificación (simulado)" }).click();
+  await dialogo.getByRole("button", { name: "Cerrar" }).click();
+  await expect(page.locator("#identidad").getByRole("button", { name: "Simular: verificación aprobada" })).toBeFocused();
+});
+
+test("residente en Argentina: la tarjeta se achica y dice que quedó habilitada", async ({ page }) => {
+  await page.goto("/pasaporte");
+  await page.getByRole("button", { name: "Completar mi verificación (KYC)" }).click();
+  const dialogo = page.getByRole("dialog", { name: /Verificar mi identidad/ });
+  await llenarPasos(dialogo);
+  await dialogo.getByRole("button", { name: "Enviar verificación (simulado)" }).click();
+  await dialogo.getByRole("button", { name: "Cerrar" }).click();
+  await page.locator("#identidad").getByRole("button", { name: "Simular: verificación aprobada" }).click();
+  await expect(page.locator("#identidad")).toContainText(/Identidad verificada el \d{1,2} de \w+ de 20\d\d \(simulado\)/);
+  await expect(page.locator("#identidad")).toContainText("habilitado/a como inversor/a");
+  await expect(page.locator("#identidad").getByRole("listitem").filter({ hasText: "Verificada" })).toHaveAttribute("aria-current", "step");
+  await expect(sello(page, "identidad")).toContainText("Obtenido");
+});
+
 test("el diálogo se cierra con Escape y devuelve el foco al botón", async ({ page }) => {
   await page.goto("/pasaporte");
-  const boton = sello(page, "identidad").getByRole("button", { name: "Verificar mi identidad" });
+  const boton = page.getByRole("button", { name: "Completar mi verificación (KYC)" });
   await boton.focus();
   await page.keyboard.press("Enter");
   const dialogo = page.getByRole("dialog", { name: /Verificar mi identidad/ });
@@ -165,21 +224,6 @@ test("el diálogo se cierra con Escape y devuelve el foco al botón", async ({ p
   await page.keyboard.press("Escape");
   await expect(dialogo).toBeHidden();
   await expect(boton).toBeFocused();
-});
-
-test("KYC a pedido: Pedir invitación sin el sello abre la verificación; con el sello sigue", async ({ page }) => {
-  await page.goto("/sumarte");
-  await page.getByRole("button", { name: "Pedir invitación" }).click();
-  const dialogo = page.getByRole("dialog", { name: /Verificar mi identidad/ });
-  await expect(dialogo).toBeVisible();
-  await expect(dialogo).toContainText("pedir una invitación");
-  await llenarPasos(dialogo);
-  await dialogo.getByRole("button", { name: "Enviar verificación (simulado)" }).click();
-  await dialogo.getByRole("button", { name: "Simular: verificación aprobada" }).click();
-  await dialogo.getByRole("button", { name: "Listo" }).click();
-  // Con el sello, se sigue con lo que quería hacer: el formulario del pedido.
-  await expect(page.getByRole("button", { name: "Enviar pedido (simulado)" })).toBeVisible();
-  await expect(page.getByText("Invitación pedida (simulado)")).toHaveCount(0);
 });
 
 test("KYC a pedido en Pactos: al aprobarse la verificación el aporte se registra solo", async ({ page }) => {
@@ -235,7 +279,7 @@ test("almacenamiento bloqueado: el envío del KYC avisa y no queda en trámite",
       throw new DOMException("bloqueado", "SecurityError");
     };
   });
-  await sello(page, "identidad").getByRole("button", { name: "Verificar mi identidad" }).click();
+  await page.getByRole("button", { name: "Completar mi verificación (KYC)" }).click();
   const dialogo = page.getByRole("dialog", { name: /Verificar mi identidad/ });
   await llenarPasos(dialogo);
   await dialogo.getByRole("button", { name: "Enviar verificación (simulado)" }).click();

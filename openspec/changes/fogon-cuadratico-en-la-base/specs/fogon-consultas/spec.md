@@ -61,7 +61,7 @@ Each consultation SHALL have an explicit roll of people who can vote, set by the
 - **THEN** recibe 404 y no se escribe nada
 
 ### Requirement: Sesión y consentimiento para votar
-Every consultation route SHALL verify the Privy session on the server and require a current consent (policy and terms); without a session it MUST respond 401, and without consent 403 with `{ consentimiento: false }`, writing nothing.
+Every consultation route SHALL verify on the server the person in session (resolved through `cuentas`, with any login provider) and require a current consent (policy and terms); without a session it MUST respond 401, and without consent 403 with `{ consentimiento: false }`, writing nothing.
 
 #### Scenario: Sin consentimiento
 - **WHEN** una persona del padrón con sesión pero sin consentimiento vigente intenta guardar su reparto
@@ -136,6 +136,18 @@ Only the super admin SHALL create consultations (title, mode, scope "Equipo", cl
 #### Scenario: Email desconocido en el padrón
 - **WHEN** el super admin crea una consulta con un email que no está en `personas`
 - **THEN** la API responde 422 con ese email y no crea la consulta
+
+### Requirement: Ámbito de la consulta
+<!-- Enmienda 2026-10-23: gobernanza fractal (fogon-limpieza, fogon-gobernanza-fractal). -->
+Each consultation SHALL have a scope among Equipo, Círculo, Tribu, Lighthouse (el común) and Consejo; Círculo and Tribu MUST also name which circle or tribe. The scope "Asamblea" MUST NOT exist. In this change only the super admin creates consultations and only with scope Equipo; the scope MUST NOT change once the consultation has votes.
+
+#### Scenario: Ámbito de círculo sin decir cuál
+- **WHEN** se intenta guardar en la base una consulta de ámbito Círculo sin indicar el círculo
+- **THEN** la base la rechaza
+
+#### Scenario: Crear con otro ámbito
+- **WHEN** el super admin pide crear una consulta de ámbito Tribu
+- **THEN** la API responde 422 y no crea nada
 
 ### Requirement: Falla al guardar
 If saving the reparto fails or the server does not answer, the screen SHALL keep the person's unsaved reparto, mark it "Sin guardar" and show "No pudimos guardar tu reparto. Probá de nuevo." with `role="alert"`; it MUST NOT show it as saved.
