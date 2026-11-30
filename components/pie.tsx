@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { useTextos } from "@/lib/idioma/cliente";
 
 const sinSuscripcion = () => () => {};
 
@@ -14,13 +15,16 @@ export function Pie({ anioRespaldo }: { anioRespaldo: number }) {
     () => new Date().getFullYear(),
     () => anioRespaldo,
   );
+  const t = useTextos("marco");
   return (
-    <footer className="border-t border-line bg-surface-2 text-sm text-muted">
+    // El pb deja lugar al botón fijo de Hifa y, en el celular, a la barra inferior (ux-celular); queda dentro del pie, así su
+    // borde inferior es el final del documento.
+    <footer className="border-t border-line bg-surface-2 pb-[calc(var(--alto-barra-inferior)+4.5rem)] text-sm text-muted md:pb-16">
       <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-2 px-6 py-4 sm:px-10">
-        <p>Prototipo en desarrollo. Datos de ejemplo.</p>
+        <p>{t.pie.prototipo}</p>
         <p className="flex flex-wrap gap-x-4">
           <Link className="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep" href="/privacidad">
-            Privacidad
+            {t.pie.privacidad}
           </Link>
           <span>© {anio} NetX</span>
         </p>
