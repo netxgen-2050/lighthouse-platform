@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { CLASE_DESVANECIDO_DEL_HEROE, CLASE_FONDO_DEL_TEXTO_DEL_HEROE } from "@/components/explorar/heroe-valle-clases";
+import {
+  CLASE_DESVANECIDO_DEL_HEROE,
+  CLASE_DESVANECIDO_DEL_HEROE_ALTO,
+  CLASE_FONDO_DEL_TEXTO_DEL_HEROE,
+  CLASE_FONDO_DEL_TEXTO_DEL_HEROE_ALTO,
+} from "@/components/explorar/heroe-valle-clases";
 
 // Lee los tokens de app/globals.css y comprueba el contraste WCAG de los pares que la app usa juntos.
 // Agregá acá cada par nuevo de texto y fondo que empiece a usarse.
@@ -56,6 +61,13 @@ test("el degradado del héroe va de bg al 0 % al mismo valor que el fondo del te
   expect(CLASE_FONDO_DEL_TEXTO_DEL_HEROE).toBe(`bg-bg/${fin}`);
 });
 
+test("el degradado del héroe de Inicio termina en el mismo valor que su fondo del texto, sin salto", () => {
+  expect(CLASE_DESVANECIDO_DEL_HEROE_ALTO).toContain("from-bg/0");
+  const fin = /to-bg\/(\d+)/.exec(CLASE_DESVANECIDO_DEL_HEROE_ALTO)?.[1];
+  expect(fin).toBeDefined();
+  expect(CLASE_FONDO_DEL_TEXTO_DEL_HEROE_ALTO).toBe(`bg-bg/${fin}`);
+});
+
 const BLANCO: Rgba = [255, 255, 255, 1];
 const NEGRO: Rgba = [0, 0, 0, 1];
 
@@ -106,9 +118,14 @@ describe.each([
 
   // Héroe del valle (Inicio y Barrio Norte): el texto va sobre `bg` con la opacidad de CLASE_FONDO_DEL_TEXTO_DEL_HEROE (todo el bloque de texto, sin importar su alto), y detrás puede
   // haber cualquier parte de la foto: se mide en el peor caso (toda blanca o toda negra). El título grande usa deep-2 (3:1).
-  test.each([["blanco", BLANCO], ["negro", NEGRO]] as const)("texto del héroe del valle sobre la foto %s", (_n, base) => {
-    const m = /bg-bg\/(\d+)/.exec(CLASE_FONDO_DEL_TEXTO_DEL_HEROE);
-    expect(m, "CLASE_FONDO_DEL_TEXTO_DEL_HEROE tiene que traer bg-bg/NN").not.toBeNull();
+  test.each([
+    ["blanco", BLANCO, CLASE_FONDO_DEL_TEXTO_DEL_HEROE],
+    ["negro", NEGRO, CLASE_FONDO_DEL_TEXTO_DEL_HEROE],
+    ["blanco (Inicio)", BLANCO, CLASE_FONDO_DEL_TEXTO_DEL_HEROE_ALTO],
+    ["negro (Inicio)", NEGRO, CLASE_FONDO_DEL_TEXTO_DEL_HEROE_ALTO],
+  ] as const)("texto del héroe del valle sobre la foto %s", (_n, base, clase) => {
+    const m = /bg-bg\/(\d+)/.exec(clase);
+    expect(m, "la clase del fondo del texto del héroe tiene que traer bg-bg/NN").not.toBeNull();
     const [r, g, b] = aRgba(t.bg);
     const fondo = mezclar([r, g, b, Number(m![1]) / 100], base);
     const ink = contraste(c("ink"), fondo);
