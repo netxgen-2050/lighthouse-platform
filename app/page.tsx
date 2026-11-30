@@ -31,7 +31,7 @@ export default async function Home({ searchParams }: Props) {
       {hayCampana(params) && <GuardarOrigen origen={params} />}
       <HeroeValle leyenda={t.leyendaImagen} alto>
         <div className="grid max-w-[40rem] gap-4">
-          <p className="text-sm font-medium uppercase tracking-wide text-ink">{t.sobretitulo}</p>
+          <p className="w-fit rounded-full bg-gold-soft px-3 py-1 text-sm font-medium uppercase tracking-wide text-gold-ink">{t.sobretitulo}</p>
           <h1 className="text-4xl/10 font-bold sm:text-[56px]/16">
             {t.tituloInicio} <span className="text-deep-2">{t.tituloFin}</span>
           </h1>

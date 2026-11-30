@@ -12,7 +12,8 @@ const selector = (page: Page) => barra(page).getByRole("group", { name: "Idioma 
  * menú "Más opciones" (sin sesión). Abre el que corresponda, si no está abierto, y devuelve el selector.
  */
 async function abrirSelector(page: Page) {
-  const avatar = barra(page).getByRole("button", { name: "Menú de la persona" });
+  // Con la barra ya en inglés el avatar se llama "Person menu": se buscan los dos nombres (si no, la prueba de Configuración falla a veces).
+  const avatar = barra(page).getByRole("button", { name: /^(Menú de la persona|Person menu)$/ });
   const opciones = barra(page).getByRole("button", { name: /^(Más opciones|More options)$/ });
   const grupo = selector(page);
   await esperarHidratacion(page);
